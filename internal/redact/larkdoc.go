@@ -1,6 +1,9 @@
 package redact
 
-import "strings"
+import (
+	"strings"
+	"sync"
+)
 
 // Feishu's and Lark's API calls the id of a document, a folder or a wiki's
 // node a token: GET /open-apis/wiki/v2/spaces/get_node?token=<id> answers
@@ -70,19 +73,21 @@ func larkDocID(v string) bool {
 // larkDocName says name, a field's or a query's, is what the API calls a
 // document's id: node_token, objToken, --folder-token.
 func larkDocName(name string) bool {
-	_, ok := larkDocNames[larkFold(name)]
+	_, ok := larkDocNames()[larkFold(name)]
 	return ok
 }
 
 // larkDocNames are those names, with no _ or - and in lower case. One that
 // is true is another service's word too (k3s's node token, a Slack app's):
 // it counts only in a text that is Feishu's by something else in it.
-var larkDocNames = map[string]bool{
-	"objtoken": false, "docxtoken": false, "doctoken": false, "wikitoken": false, "foldertoken": false,
-	"spreadsheettoken": false, "sheettoken": false, "bitabletoken": false, "minutetoken": false, "whiteboardtoken": false,
-	"parentnodetoken": false, "originnodetoken": false,
-	"nodetoken": true, "filetoken": true, "parenttoken": true, "apptoken": true, "token": true, "documentid": true,
-}
+var larkDocNames = sync.OnceValue(func() map[string]bool {
+	return map[string]bool{
+		"objtoken": false, "docxtoken": false, "doctoken": false, "wikitoken": false, "foldertoken": false,
+		"spreadsheettoken": false, "sheettoken": false, "bitabletoken": false, "minutetoken": false, "whiteboardtoken": false,
+		"parentnodetoken": false, "originnodetoken": false,
+		"nodetoken": true, "filetoken": true, "parenttoken": true, "apptoken": true, "token": true, "documentid": true,
+	}
+})
 
 func larkFold(name string) string {
 	return strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(name))
@@ -112,7 +117,7 @@ func larkDocField(s string, a, b int) bool {
 	if start, _, in := urlAround(s, a, b); in || start < 0 {
 		return false // a link's query: docURLExempt knows whose it is
 	}
-	asks, ok := larkDocNames[larkFold(s[i:end])]
+	asks, ok := larkDocNames()[larkFold(s[i:end])]
 	if !ok || !asks {
 		return ok
 	}
