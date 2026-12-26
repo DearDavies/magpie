@@ -892,6 +892,10 @@ type Provider struct {
 	// operation (such as testing a model in the editor before Save); set by
 	// WithModelAPIs alone. An empty protocol clears a saved override to Auto.
 	modelAPIs map[string]Protocol
+	// declaredResponses says Responses is the Chat URL, asked there for a
+	// model the relay's list names on it; set by AskResponsesAtChatBase
+	// alone, for the one request
+	declaredResponses bool
 
 	// BalanceURL, when set, is where the vendor tells what is left on a
 	// key, asked with the key the way a chat request carries it; BalancePath

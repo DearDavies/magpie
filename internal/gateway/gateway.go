@@ -9053,6 +9053,9 @@ func (s *Server) attempt(w http.ResponseWriter, r *http.Request, from provider.P
 		r, model = r.WithContext(p.Via(provider.WithModel(ctx, p.ID, m))), m
 		noteMember(w, r, p, model)
 	}
+	// an OpenAI model a relay lists on Responses, where the user gave its
+	// Chat URL alone, may be asked on Responses at that URL (#2822)
+	p.AskResponsesAtChatBase(model)
 	// Mistral's Responses API, for a Studio key alone: the key's kind is
 	// asked of whoami for a Responses request, as a Chat one asks it, and
 	// a request with more images than Mistral takes goes on Chat, where
@@ -9089,6 +9092,11 @@ func (s *Server) attempt(w http.ResponseWriter, r *http.Request, from provider.P
 	// for every model, and a relay drops cache_control on Chat, so every
 	// turn was billed uncached (ReturnTrue on Discord, after #997)
 	if relay && from != provider.Anthropic && p.OnMessages(model) && slices.Contains(s.usable(p, model), provider.Anthropic) {
+		relay = false
+	}
+	// nor is one its relay lists on Responses alone relayed on Chat, where
+	// New API's Codex channel turns every request away (#2822)
+	if relay && from == provider.Chat && p.OnDeclaredResponses(model) && slices.Contains(s.usable(p, model), provider.Responses) {
 		relay = false
 	}
 	// a web search offered is done by the provider, or by magpie for it,
@@ -9287,7 +9295,7 @@ func (s *Server) attempt(w http.ResponseWriter, r *http.Request, from provider.P
 		msg := p.Name + " has no endpoint configured"
 		return writeError(w, from, 502, msg), msg
 	}
-	if ownAPI && slices.Contains(to, from) && !firstElsewhere(p, model, from) {
+	if ownAPI && slices.Contains(to, from) && !firstElsewhere(&p, model, from) {
 		to = []provider.Protocol{from}
 	}
 	if id := prevLost(r); id != "" {
@@ -9299,9 +9307,10 @@ func (s *Server) attempt(w http.ResponseWriter, r *http.Request, from provider.P
 
 // firstElsewhere is whether model is best asked on an API other than
 // from at p, which usable puts first: Responses for an OpenAI model on
-// OpenAI's API, Messages for a Claude model where it is served.
-func firstElsewhere(p provider.Provider, model string, from provider.Protocol) bool {
-	return p.ResponsesFirst(model) && from != provider.Responses || p.MessagesFirst(model) && from != provider.Anthropic
+// OpenAI's API, or one its relay lists there alone, Messages for a Claude
+// model where it is served.
+func firstElsewhere(p *provider.Provider, model string, from provider.Protocol) bool {
+	return (p.ResponsesFirst(model) || p.OnDeclaredResponses(model)) && from != provider.Responses || p.MessagesFirst(model) && from != provider.Anthropic
 }
 
 // autoPicks is whether c is Copilot's Auto, which picks the model itself.
@@ -12477,7 +12486,7 @@ func (s *Server) usable(p provider.Provider, model string) []provider.Protocol {
 			out = append(out, proto)
 		}
 	}
-	if p.ResponsesFirst(model) {
+	if p.ResponsesFirst(model) || p.OnDeclaredResponses(model) {
 		sort.SliceStable(out, func(i, j int) bool { return out[i] == provider.Responses && out[j] != provider.Responses })
 	}
 	if p.MessagesFirst(model) {
@@ -13954,9 +13963,11 @@ func wrongEndpoint(status int, body []byte) bool { return catalog.WrongEndpoint(
 // noChannelElsewhere is whether a relay said it has no channel for model on
 // proto (catalog.NoChannel) while p speaks another API that may serve it. A
 // relay with channels per API (New API) answers a GPT asked on its Anthropic
-// URL so, and the request goes on to the next API, as for wrongEndpoint.
+// URL so, and the request goes on to the next API, as for wrongEndpoint. So
+// it does where only the relay's list said it serves the API, and the
+// relay, or the channel it picked this once, doesn't (NotAsDeclared).
 func (s *Server) noChannelElsewhere(p provider.Provider, model string, proto provider.Protocol, status int, body []byte) bool {
-	return catalog.NoChannel(status, body) && slices.ContainsFunc(s.usable(p, model), func(o provider.Protocol) bool { return o != proto })
+	return (catalog.NoChannel(status, body) || p.NotAsDeclared(proto, status, body)) && slices.ContainsFunc(s.usable(p, model), func(o provider.Protocol) bool { return o != proto })
 }
 
 // wrongAPINote goes after an upstream's word that the model isn't served

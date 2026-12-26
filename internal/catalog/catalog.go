@@ -52,6 +52,13 @@ type Model struct {
 	// APIs, when the vendor says, are the APIs the model is served on
 	// ("chat", "responses", "anthropic"); empty is not known.
 	APIs []string `json:",omitempty"`
+	// Types, on a model of a relay's list, are which of OpenAI's two APIs
+	// its supported_endpoint_types names ("chat", "responses"), kept only
+	// where it names Responses (openAITypes). Unlike APIs it bars the model
+	// from none: a relay writes each channel's defaults there, and serves
+	// a Claude it lists as "anthropic" on Chat all the same. It says where
+	// a model may be asked besides (Provider.AskResponsesAtChatBase).
+	Types []string `json:",omitempty"`
 	// Prefers, on a model of another magpie's list, is the API that magpie
 	// asks it on best (magpie_prefers): "responses" for a GPT its OpenAI
 	// key or ChatGPT sign-in is best asked on there, or a routing group
@@ -3087,6 +3094,20 @@ var toolsConflict = lazyre.New(`(?i)tools conflict with the (?:requested|default
 // ToolsConflict is whether body is that refusal: the model takes the
 // request's tools on Responses, or on Chat with reasoning off.
 func ToolsConflict(body []byte) bool { return toolsConflict.MatchString(string(Words(body))) }
+
+// NoRoute is a relay's word that the channel it gave a request to serves
+// not the API asked, whatever the model: New API's own adaptors, whose list
+// of a model's endpoint types is that of all its channels together, answer
+// "not implemented" (Bedrock's and Gemini's, asked on Responses) or "codex
+// channel: /v1/chat/completions endpoint not supported" (its Codex one,
+// asked on Chat), as a 500 as often as a 400.
+func NoRoute(status int, body []byte) bool {
+	if status < 400 {
+		return false
+	}
+	msg := strings.ToLower(string(Words(body)))
+	return strings.Contains(msg, "not implemented") || strings.Contains(msg, "endpoint not supported")
+}
 
 // APIRefused is a refusal of the API itself, whatever the model: sub2api
 // answers a key whose group isn't let dispatch Anthropic's Messages with
