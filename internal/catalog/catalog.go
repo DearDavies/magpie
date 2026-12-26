@@ -3071,8 +3071,22 @@ func WrongEndpoint(status int, body []byte) bool {
 			return true
 		}
 	}
-	return APIRefused(status, body)
+	return toolsConflict.MatchString(msg) || APIRefused(status, body)
 }
+
+// toolsConflict is OpenAI's newer refusal of function tools with reasoning
+// on Chat Completions, which names Responses only as the place to look:
+// "On this model, function tools conflict with the requested
+// 'reasoning_effort' in Chat Completions. To disable reasoning in Chat, set
+// 'reasoning_effort' to 'none'. For reasoning across tool turns, check
+// whether /v1/responses supports your model and settings." A request that
+// asks no effort is told "the default 'reasoning_effort'" (skygunner on
+// #2670).
+var toolsConflict = lazyre.New(`(?i)tools conflict with the (?:requested|default)\W+reasoning_effort\W+in chat completions`)
+
+// ToolsConflict is whether body is that refusal: the model takes the
+// request's tools on Responses, or on Chat with reasoning off.
+func ToolsConflict(body []byte) bool { return toolsConflict.MatchString(string(Words(body))) }
 
 // APIRefused is a refusal of the API itself, whatever the model: sub2api
 // answers a key whose group isn't let dispatch Anthropic's Messages with
