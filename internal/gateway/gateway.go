@@ -14266,7 +14266,9 @@ func (s *Server) translate(w http.ResponseWriter, r *http.Request, p provider.Pr
 	}))
 	err = readSSE(rd, func(_, data string) error {
 		b := eventBytes(data)
-		tail.see(b)
+		if actual == provider.Chat {
+			tail.see(b) // nothing of another API's is asked of it
+		}
 		found.see(actual, b)
 		u.add(Usage{Upstream: upstreamOf(b), Tier: upstreamTier(b), searches: found.count()})
 		ended = ended || replyEnds(actual, data, upstreamStop(b))
