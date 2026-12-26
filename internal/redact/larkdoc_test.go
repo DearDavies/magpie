@@ -3,6 +3,7 @@ package redact
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestLarkDocIDGoesAsWritten is DeepStock's (#11458): Feishu's API calls a
@@ -70,4 +71,30 @@ func TestLarkCredentialStillMasked(t *testing.T) {
 	key := strings.Repeat("Kx7", 7)
 	stillMasked(t, Options{Secrets: true, Personal: true},
 		[2]string{api + "wiki/v2/spaces/get_node?token=" + docToken + "&access_token=" + key, key})
+}
+
+// TestLongLinkIsLookedAtOnce: a page an agent reads can hold a link of any
+// length. One of half a megabyte, with a document's id in each part of its
+// path, was walked from end to end for every one of them: 37 seconds before
+// the request went out, against a tenth of a second for the rest of the
+// masking. No document's link is that long, so it is none of one.
+func TestLongLinkIsLookedAtOnce(t *testing.T) {
+	t.Cleanup(Forget)
+	Forget()
+	const n = 16000
+	secret := docToken[:20] + "zZ9zZ9z"
+	path := "https://acct.feishu.cn/" + strings.Repeat(docToken+"/", n) + " token: " + secret
+	query := "https://acct.feishu.cn/docx/a?x=1" + strings.Repeat("&pwd=Kx7"+docToken[:9], n)
+	at := time.Now()
+	stillMasked(t, Options{Secrets: true}, [2]string{path, secret})
+	Mask(query, Options{Secrets: true})
+	if took := time.Since(at); took > 12*time.Second {
+		t.Errorf("two texts with one long link each took %v", took)
+	}
+
+	// a document's own link is as before, up to the longest there is
+	long := "https://acct.feishu.cn/docx/" + docToken + "?from=" + strings.Repeat("x", urlReach-100)
+	unmasked(t, Options{Secrets: true}, long+" token: "+docToken)
+	Forget()
+	stillMasked(t, Options{Secrets: true}, [2]string{long + strings.Repeat("x", 200) + " api_key: " + docToken, "api_key: " + docToken})
 }

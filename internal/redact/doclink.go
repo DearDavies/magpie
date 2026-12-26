@@ -202,14 +202,21 @@ func docHost(h string) bool {
 
 // urlAround is the link s[a:b] is in: where it starts and ends, trimmed of
 // what a sentence or Markdown puts around it. ok is false where s[a:b] is
-// no part of a link's.
+// no part of a link's, and start is -1 with it where what s[a:b] is in goes
+// on for longer than a document's link does (urlReach): that is none of one,
+// and a page with thousands of finds in one such run would be walked from
+// end to end for each.
 func urlAround(s string, a, b int) (start, end int, ok bool) {
 	start, end = a, b
 	for start > 0 && !urlStop(s[start-1]) {
-		start--
+		if start--; a-start > urlReach {
+			return -1, 0, false
+		}
 	}
 	for end < len(s) && !urlStop(s[end]) {
-		end++
+		if end++; end-b > urlReach {
+			return -1, 0, false
+		}
 	}
 	for end > b && urlTrail(s[end-1]) {
 		end--
@@ -219,6 +226,10 @@ func urlAround(s string, a, b int) (start, end int, ok bool) {
 	}
 	return start, end, true
 }
+
+// urlReach is how far a link goes on either side of a find in it: the
+// longest of the docHosts' own, a signed one of a file, has some 3 KB.
+const urlReach = 4 << 10
 
 // urlStop says c ends a link: a space, a quote, a bracket, or a character
 // of a script that is no part of a link's (a Chinese full stop after one).

@@ -737,7 +737,8 @@ func notASlug(v string) bool {
 // file's "authorization": "此任务未获授权或已暂停…" went as {{SECRET_…}}
 // whole (DeepStock, #11458). So where there are characters of such a script,
 // what is asked is whether a credential stands among them: at the start, with
-// a note after it (8f2k…（测试环境）), or a run long enough to be one anywhere.
+// a note after it (8f2k…（测试环境）), or a run anywhere that is long enough
+// to be one, or that mixes its letters and digits as only a made-up one does.
 func headerCredential(cred string) bool {
 	notLetter := func(r rune) bool { return !(r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z') }
 	wide := func(r rune) bool { return r >= utf8.RuneSelf }
@@ -759,8 +760,31 @@ func headerCredential(cred string) bool {
 		}
 	}
 	return slices.ContainsFunc(strings.FieldsFunc(cred, wide), func(run string) bool {
-		return len(run) >= 16 && keyValue(run) && strings.ContainsAny(run, digits) && !strings.Contains(run, "://")
+		if len(run) < 8 || !notAVariable(run) || strings.Contains(run, "://") {
+			return false
+		}
+		return len(run) >= 16 && keyValue(run) && strings.ContainsAny(run, digits) || letterDigitTurns(run) >= 3
 	})
+}
+
+// letterDigitTurns is how often v goes from a letter to a digit or back:
+// 8 in 8f2k9xk2m1q7, one or two in a name (OAuth2.0, SHA256withRSA).
+func letterDigitTurns(v string) (n int) {
+	kind := func(c byte) int {
+		switch {
+		case c >= '0' && c <= '9':
+			return 1
+		case c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z':
+			return 2
+		}
+		return 0
+	}
+	for i := 1; i < len(v); i++ {
+		if a, b := kind(v[i-1]), kind(v[i]); a != b && a != 0 && b != 0 {
+			n++
+		}
+	}
+	return n
 }
 
 // headerValue says the rest of an Authorization or Cookie line is a
@@ -787,16 +811,23 @@ func headerValue(v string) bool {
 		}
 		// a cookie whose value is in such a script: name=张三
 	}
+	// a pair named in such a script is no cookie's alone, but beside one that
+	// is (sessionid=…; 用户=张三) it takes nothing from it: the line is a
+	// cookie's, with the session in it
+	cookie := false
 	for _, kv := range strings.Split(v, ";") {
 		if kv = strings.TrimSpace(kv); kv == "" {
 			continue
 		}
 		name, _, ok := strings.Cut(kv, "=")
-		if !ok || name == "" || strings.IndexFunc(name, func(r rune) bool { return r <= ' ' || r >= utf8.RuneSelf }) >= 0 {
+		if !ok || name == "" || strings.IndexFunc(name, func(r rune) bool { return r <= ' ' }) >= 0 {
 			return false
 		}
+		if strings.IndexFunc(name, func(r rune) bool { return r >= utf8.RuneSelf }) < 0 {
+			cookie = true
+		}
 	}
-	return strings.Contains(v, "=")
+	return cookie
 }
 
 // notAPlainKey turns away the upper-case name before the value at s[:a]

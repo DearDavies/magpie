@@ -109,7 +109,7 @@ func larkDocField(s string, a, b int) bool {
 	if end == a || i == end {
 		return false
 	}
-	if start, stop, in := urlAround(s, a, b); in && strings.Contains(s[start:stop], "://") {
+	if start, _, in := urlAround(s, a, b); in || start < 0 {
 		return false // a link's query: docURLExempt knows whose it is
 	}
 	asks, ok := larkDocNames[larkFold(s[i:end])]
@@ -145,12 +145,21 @@ func larkLinkedDocs(s string) map[string]bool {
 			for end < len(s) && !urlStop(s[end]) && s[end] != '?' && s[end] != '#' {
 				end++
 			}
+			// docURLExempt has one answer for all of a link's path: asked of
+			// each part, a long one was walked again for every id in it
+			asked, exempt := false, false
 			for k := at; k < end; {
 				n := strings.IndexByte(s[k:end], '/')
 				if n < 0 {
 					n = end - k
 				}
-				if id := strings.TrimRight(s[k:k+n], ".,;:!"); larkDocID(id) && docURLExempt(s, k, k+len(id)) {
+				if id := strings.TrimRight(s[k:k+n], ".,;:!"); larkDocID(id) {
+					if !asked {
+						asked, exempt = true, docURLExempt(s, k, k+len(id))
+					}
+					if !exempt {
+						break
+					}
 					ids[id] = true
 				}
 				k += n + 1

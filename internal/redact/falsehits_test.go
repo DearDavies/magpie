@@ -116,3 +116,28 @@ func TestSentenceAfterAuthorizationIsNoCredential(t *testing.T) {
 		[2]string{`"Cookie": "name=张三丰"`, "张三丰"},
 	)
 }
+
+// TestCookieBesideAChineseNameIsMasked: a pair named in Chinese made the
+// whole Cookie line prose, and the session beside it went as written. So did
+// a short credential with a Chinese note right after or before it.
+func TestCookieBesideAChineseNameIsMasked(t *testing.T) {
+	t.Cleanup(Forget)
+	Forget()
+	stillMasked(t, Options{Secrets: true, Personal: true},
+		[2]string{"Cookie: sessionid=ab10ef0123456789; 用户=张三", "ab10ef0123456789"},
+		[2]string{"Cookie: 用户=张三; sessionid=ab11ef0123456789", "ab11ef0123456789"},
+		[2]string{"> cookie: sid=8f12k9xk2m1q; 昵称=张三; theme=dark", "8f12k9xk2m1q"},
+		[2]string{"curl -H 'Cookie: sid=8f13k9xk2m1q; 名前=山田' https://x.example", "8f13k9xk2m1q"},
+		[2]string{`{"cookie": "이름=김; sid=8f14k9xk2m1q"}`, "8f14k9xk2m1q"},
+		[2]string{"Authorization: 8f20k9xk2m1q测试环境", "8f20k9xk2m1q"},
+		[2]string{"Authorization: Bearer 8f21k9xk2m1q测试环境用", "8f21k9xk2m1q"},
+		[2]string{`{"authorization": "Bearer 测试环境8f22k9xk2m1q"}`, "8f22k9xk2m1q"},
+	)
+	for _, shape := range []bool{false, true} {
+		unmasked(t, Options{Secrets: true, Personal: true, Shape: shape},
+			`"cookie": "说明=仅用于登录；状态=已过期"`,
+			`"authorization": "SHA256withRSA签名已过期，请重新登录"`,
+			`"authorization": "请先阅读https://x.example/a1b2c3d4再登录"`,
+		)
+	}
+}
