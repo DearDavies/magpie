@@ -86,12 +86,17 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
             assert.equal(await head.locator(".lib-discover").count(), 0, "a Discover button in the head too");
             const go = bar.locator('.opt[data-seg="discover"]');
             assert.equal((await go.textContent()).trim(), words[lang].discover);
-            // the segment and its Discover fit the window; nothing has a left border
-            const fit = await go.evaluate((o) => {
-              const b = o.closest(".lib-parts").getBoundingClientRect(), r = o.getBoundingClientRect(), v = o.closest(".view");
+            // the segment and its Discover fit the window; nothing has a left
+            // border. Found and measured in one turn: the Library draws the
+            // tab again from its full read, and a segment found in an earlier
+            // turn can be the one it replaced, out of the page (#7685, #7512)
+            const fit = await (await page.waitForFunction((sel) => {
+              const o = document.querySelector(sel), p = o?.closest(".lib-parts"), v = o?.closest(".view");
+              if (!p || !v) return false;
+              const b = p.getBoundingClientRect(), r = o.getBoundingClientRect();
               const c = getComputedStyle(o);
               return { bar: [b.left, b.right], width: v.getBoundingClientRect().right, wrapped: o.getClientRects().length > 1 || r.height > 30 || o.scrollWidth > o.clientWidth, side: v.scrollWidth - v.clientWidth, stripe: c.borderLeftWidth !== c.borderRightWidth || c.borderLeftColor !== c.borderRightColor, top: r.top - v.getBoundingClientRect().top };
-            });
+            }, `#view-library ${kind === "mcp" ? ".lib-mcpparts" : ".lib-skillparts"} .opt[data-seg="discover"]`)).jsonValue();
             assert(fit.bar[1] <= fit.width + 0.5, `the segment runs out of the view: ${JSON.stringify(fit)}`);
             assert.equal(fit.side, 0, "the view scrolls sideways");
             assert(!fit.wrapped, "Discover's label wraps");
