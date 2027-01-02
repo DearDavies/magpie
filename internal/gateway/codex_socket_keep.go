@@ -189,6 +189,9 @@ func codexKeepKeyOf(req *http.Request, sid, tid string) string {
 		sid, tid, req.Header.Get("X-Openai-Subagent"), req.Header.Get("X-Codex-Parent-Thread-Id"),
 		// Copilot Auto's session, which the handshake carries
 		req.Header.Get("Copilot-Session-Token"),
+		// the Codex the handshake said it is, which the backend picks the
+		// models it serves on the socket by (codexRaise)
+		req.Header.Get("Version"),
 	} {
 		h.Write([]byte(v))
 		h.Write([]byte{0})

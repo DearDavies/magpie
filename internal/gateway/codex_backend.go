@@ -1627,6 +1627,12 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 	var readErr, writeErr error
 	var passed int64
 	relayedAcct := "" // magpie's ChatGPT account the turn went out on, if any
+	// Codex's own sign-in asked as a newer Codex, for a model its own is
+	// too old for
+	var raise *codexRaise
+	if on == nil && base == provider.CodexBase {
+		raise = codexRaiseFor(r.Header, modelOf(body))
+	}
 	if rest == "/responses" && base != codexAPIBase {
 		// the account goes on its credits, its week used up: a reset it
 		// spends by itself when the week runs out goes first
@@ -1662,6 +1668,7 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 			provider.CodexTurnModelHeader(req.Header, rest, moved)
 			// Orca's Codex as the Codex TUI, when the user asked for it
 			orcaAsTUI(req.Header)
+			raise.write(req.Header)
 			if on != nil {
 				// the account's own token and id in place of the sign-in's;
 				// what Codex said it takes back stays as it said it
@@ -1810,6 +1817,16 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 					}
 				}
 			}
+			if raise != nil && res.StatusCode == http.StatusBadRequest {
+				msg, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+				res.Body.Close()
+				res.Body = io.NopCloser(bytes.NewReader(msg))
+				if raise.again(res.StatusCode, msg) {
+					log.Printf("codex: ChatGPT turned %s away from Codex %s: asking again as %s", modelOf(body), raise.key.was, raise.key.as)
+					continue
+				}
+			}
+			raise.served(res.StatusCode)
 			if untiered != nil && (res.StatusCode == http.StatusBadRequest || res.StatusCode == http.StatusUnprocessableEntity) {
 				// the size the tier asked turned away: asked once more as
 				// Codex asked it, at the model's own (tierRefused)

@@ -227,6 +227,36 @@ func keepCodexClient(h http.Header, ver string) string {
 	return ver
 }
 
+// CodexBehind says the Codex whose turn h carries is older than the newest
+// magpie knows (codexVersion): was is its version, as the newer. False for
+// a turn of no Codex of OpenAI's own.
+func CodexBehind(h http.Header) (was, as string, behind bool) {
+	o, ua := strings.TrimSpace(h.Get("originator")), h.Get("User-Agent")
+	if !CodexOwnClient(o, ua) {
+		return "", "", false
+	}
+	rest := ua[len(o)+1:]
+	m := claudeSemverRE.FindStringIndex(rest)
+	if m == nil || m[0] != 0 {
+		return "", "", false
+	}
+	was, as = rest[:m[1]], codexVersion()
+	return was, as, compareClaudeVersion(as, was) > 0
+}
+
+// CodexSayVersion has h, a turn of OpenAI's own Codex (CodexBehind), say
+// it is version ver, in the version header and the User-Agent; the rest of
+// what Codex says of itself stays.
+func CodexSayVersion(h http.Header, ver string) {
+	o, ua := strings.TrimSpace(h.Get("originator")), h.Get("User-Agent")
+	if !CodexOwnClient(o, ua) {
+		return
+	}
+	_, system, _ := strings.Cut(ua[len(o)+1:], " ")
+	h.Set("User-Agent", strings.TrimSuffix(o+"/"+ver+" "+system, " "))
+	h.Set("version", ver)
+}
+
 // codexVersionRe is a version as codex-rs says its own: a release's, or a
 // pre-release's (0.180.0-alpha.5.1).
 var codexVersionRe = lazyre.New(`^\d{1,4}\.\d{1,4}\.\d{1,6}(-[0-9A-Za-z.]{1,40})?$`)
