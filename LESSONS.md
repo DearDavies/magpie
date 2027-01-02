@@ -457,6 +457,17 @@ commit.**
   just stored; nothing was filed until the review's #12197.
 - Seen 2× (2026-10-17, 2027-01-02).
 
+**Something a body saw only with its change, and couldn't explain, gets an
+issue in the same commit.**
+- 3989cf97b9 (01-03, v0.1.8305) gave the macOS builds a sysmon that
+  sleeps 1ms at least while a P is idle. Its body says one round of
+  replies took 5.4s with the change on a drive that stalls, with no
+  CPU used, against 0.38s at most without it, and that the cause
+  "isn't proven". It went to every Mac with nothing filed until the
+  review's #12260. An unexplained stall on the changed side reads like
+  a missed retake as much as like the drive.
+- Seen 1× (2027-01-03).
+
 **A fix that holds only for new data says what happens to the old, for
 every user.**
 - dccfefdf7 (#2635) made an imported skill follow the app's versioned
@@ -1809,6 +1820,25 @@ not that it did. Check it against CI's own numbers first.**
   a story. The first commit's body and the issue both said the wrong thing
   and had to be corrected.
 - Seen 1× (2026-12-04).
+
+**An injected break is read by where it went red, not by the exit code.**
+- 01-03: the check of joei4cm's #7512 fix swapped the Subagents row with
+  a copy as fast as a timer runs, for 600ms, to stand in for the
+  Library's redraws. With the fix in, both files were still red. But none
+  of the 20 reds was the measure the fix mends: 19 were the next click's
+  `boundingBox()` reading null while the swaps went on, and one was a
+  wait that ran out. The old code's run had 10 "NaN line" reds among
+  its 20. The discover-jump copy of the same injection waited for the
+  swaps to end before its click, and was green with the fix.
+- The same night #3096's injected late hide delayed the rule's line on
+  its first draw too, so "nothing said before Save", which the app
+  meets at once, was red 20 of 20 with the fix and with the PR's own
+  test.
+- Both times a red with the fix looked like a fix that doesn't hold.
+  Tally each side's errors (`grep error: | sort | uniq -c`) before
+  judging the fix or the injection. An injection stands in for one step:
+  it ends before the next step and leaves the first draw alone.
+- Seen 1× (2027-01-03).
 
 **Flaky tests: find the cause.** "A test that fails on main is a bug to fix
 now" is in the code standards. What the reviews found about finding the
