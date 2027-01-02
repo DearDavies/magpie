@@ -84,8 +84,9 @@ conpty-pair:
 
 # Every build but the test runs takes Go's runtime with the macOS page
 # release of build/darwin/footprint-overlay.sh: with Go's own, heap Go
-# gave back stayed in Activity Monitor's Memory on macOS 27. It replaces
-# a darwin-only file, so other systems' builds are the same with it.
+# gave back stayed in Activity Monitor's Memory on macOS 27, and its
+# watcher thread woke the CPU every 20us while anything ran. Both changes
+# are for macOS only, so other systems' builds do as they did.
 # overlay-go.sh: the go that takes the overlay, when go.mod's version was
 # fetched into the module cache.
 OVERLAY = P=$$(sh build/darwin/overlay-go.sh .overlay) || exit 1; export PATH="$$P$$PATH"; [ -z "$$P" ] || unset GOROOT; F=$$(sh build/darwin/footprint-overlay.sh .overlay) || exit 1;

@@ -39,6 +39,12 @@ func overlay(t *testing.T) string {
 	if !strings.Contains(string(b), "_MAP_ANON|_MAP_FIXED|_MAP_PRIVATE, -1, 0); p == v && err == 0 {") {
 		t.Fatalf("the runtime copy does not map fresh pages in sysUnusedOS:\n%s", b)
 	}
+	if b, err = os.ReadFile(filepath.Join(dir, "ovl", "proc.go")); err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(b), "if GOOS == \"darwin\" && delay < 1000 && sched.npidle.Load() != 0 {\n\t\t\tusleep(1000)\n"); n != 1 {
+		t.Fatalf("the runtime copy has sysmon's longer sleep %d times, want once", n)
+	}
 	return flag
 }
 
@@ -131,5 +137,79 @@ func TestFreedHeapLeavesFootprint(t *testing.T) {
 	}
 	if n > 48 {
 		t.Fatalf("footprint after freeing 128 MB is %.1f MB, want under 48 MB", n)
+	}
+}
+
+// ticking is a program that does nothing but take 100 ticks 10ms apart,
+// each of which stats a file and works 1ms, and prints how often its
+// threads were switched in meanwhile.
+const ticking = `package main
+
+import (
+	"fmt"
+	"os"
+	"syscall"
+	"time"
+)
+
+func switches() int64 {
+	var u syscall.Rusage
+	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &u); err != nil {
+		panic(err)
+	}
+	return int64(u.Nvcsw) + int64(u.Nivcsw)
+}
+
+func main() {
+	t := time.NewTicker(10 * time.Millisecond)
+	from := switches()
+	for range 100 {
+		<-t.C
+		os.Stat(".")
+		for at := time.Now(); time.Since(at) < time.Millisecond; {
+		}
+	}
+	fmt.Println(switches() - from)
+}
+`
+
+// A resting magpie's ticks, which mostly stat files, don't have sysmon
+// look every 20us beside them.
+func TestTicksWakeNoSysmonLooks(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds the runtime")
+	}
+	if runtime.GOOS != "darwin" {
+		t.Skip("counts a macOS program's thread switches")
+	}
+	flag := overlay(t)
+	count := func(flags ...string) int {
+		t.Helper()
+		dir := t.TempDir()
+		for name, text := range map[string]string{"main.go": ticking, "go.mod": "module ticking\n\ngo 1.26\n"} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		bin := filepath.Join(dir, "ticking")
+		build := exec.Command("go", append(append([]string{"build"}, flags...), "-o", bin, ".")...)
+		build.Dir = dir
+		if out, err := build.CombinedOutput(); err != nil {
+			t.Fatalf("go build %q: %v\n%s", flags, err, out)
+		}
+		out, err := exec.Command(bin).CombinedOutput()
+		if err != nil {
+			t.Fatalf("ticking: %v\n%s", err, out)
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(string(out)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	was, is := count(), count(flag)
+	t.Logf("thread switches over 100 ticks: %d with Go's own runtime, %d with the overlay", was, is)
+	if is > was/2 {
+		t.Fatalf("100 ticks switched threads %d times, want under half of the %d with Go's own runtime", is, was)
 	}
 }
