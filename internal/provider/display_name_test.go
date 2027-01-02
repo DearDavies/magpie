@@ -213,7 +213,7 @@ func TestDisplayNameKeptWhereItBelongs(t *testing.T) {
 	if err := json.Unmarshal(b, &back); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := Restore(back); err != nil {
+	if _, _, _, err := Restore(back, false); err != nil {
 		t.Fatal(err)
 	}
 	if n, _ := shownAs(t, "codex"); n != "CX" {

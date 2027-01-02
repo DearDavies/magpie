@@ -193,6 +193,23 @@ func SameOrigin(scheme, host, toScheme, toHost string) bool {
 	return scheme == "http" && toScheme == "https" && port == "80" && tport == "443"
 }
 
+// SameServer says whether to is an address of the server from is one of,
+// as SameOrigin tells them apart: a key kept for from may go to it. An
+// address that can't be read is another server's, unless it is the very
+// same text.
+func SameServer(from, to string) bool {
+	from, to = strings.TrimRight(strings.TrimSpace(from), "/"), strings.TrimRight(strings.TrimSpace(to), "/")
+	if from == to {
+		return true
+	}
+	a, err := url.Parse(from)
+	if err != nil {
+		return false
+	}
+	b, err := url.Parse(to)
+	return err == nil && SameOrigin(a.Scheme, a.Host, b.Scheme, b.Host)
+}
+
 func splitOrigin(scheme, host string) (string, string) {
 	h, port, err := net.SplitHostPort(host)
 	if err != nil {

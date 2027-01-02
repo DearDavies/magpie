@@ -260,6 +260,9 @@ func restoreCmd(args []string) error {
 	if len(r.NeedKey) > 0 {
 		fmt.Println(muted.Render("Needs a key (magpie provider key <id>): " + strings.Join(r.NeedKey, ", ")))
 	}
+	if len(r.KeptHere) > 0 {
+		fmt.Println(muted.Render("Not changed: " + strings.Join(r.KeptHere, ", ") + ". The backup has another address for these and no key, and the key here isn't given to that address. To use it, change the address yourself."))
+	}
 	if s := r.SignIns; s != nil && len(s.Stay) > 0 {
 		fmt.Println(muted.Render("Not in the backup: the sign-ins of " + strings.Join(s.Stay, ", ") + ". Their sign-in works on one computer at a time, so they are still signed in on the computer the backup was made on. To use them here, back up there with --move-sign-ins, or sign in to them here (magpie accounts add <plugin>)."))
 	}

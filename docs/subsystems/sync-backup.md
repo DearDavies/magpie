@@ -901,6 +901,26 @@ clock.
   is here (and stops if that fails), then `Restore(bundle, All)`, which is
   additive: providers added since stay, each keeps its local key. Restoring
   the `-restore` file undoes it.
+  The local key is kept only for the server it was set for: see *A file's
+  addresses* below. A version in magpie's own folder is its own
+  (`Parts.Own`); one in a folder the user picked is judged as a file is,
+  since a NAS or a shared drive may be written by others.
+- **A file's addresses** (`Parts.Own` off: Import, `magpie restore`, and the
+  versions above): anyone can write a backup file. One that leaves a secret
+  out and names another server for something set up here would have the
+  secret kept here sent to that server, so what is here then stays as it is
+  and its name goes into `Result.KeptHere`, which the import, the restore
+  and the CLI say. It covers a provider (`keyElsewhere`: every address its
+  key or headers go to, its preset, socket, TLS exceptions, and over http or
+  unverified TLS its proxy and pinned IPs; a built-in preset's other regions
+  are its own), a search API (`RestoreSearchAPIs`), a saved proxy
+  (`settings.ProxiesElsewhere`, its SSH host key too) and an MCP server
+  (`library.KeepElsewhere`). The same server means scheme, host and port
+  (`redirect.SameServer`). Sync is the user's own: an address changed on one
+  computer takes the key kept on the other along, as before. A secret the
+  file carries itself is written with its address.
+  `TestElsewhereJudgesEveryAddress` fails for a field added to `Provider`
+  that nobody has judged.
 - **API:** `GET /api/autobackup`; `POST /api/autobackup/{set,choose,now,
   reveal,restore}`. `set` changes only the fields sent; `dir ""` is the
   default folder. Settings draws it under Sync's Export and Import from the

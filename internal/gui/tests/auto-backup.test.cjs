@@ -69,7 +69,7 @@ function serve(lang, posts) {
       if (action === "restore") {
         const before = { name: "magpie-20261102-020000-restore.json", made: new Date().toISOString(), reason: "restore", providers: 3, size: 900 };
         view = { ...view, backups: [before, ...view.backups] };
-        return json({ view, before: before.name, result: { Added: 0, Replaced: 2, Profiles: 1, Agents: 0, Settings: true } });
+        return json({ view, before: before.name, result: { Added: 0, Replaced: 2, Profiles: 1, Agents: 0, Settings: true, KeptHere: ["Acme"] } });
       }
       return json(view);
     }
@@ -209,6 +209,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.deepEqual(posts.filter((p) => p.action === "restore"), [{ action: "restore", body: { name: backups[0].name } }]);
         const said = (await page.locator(".auto-backup-said").allTextContents()).join("\n");
         assert.ok(said.includes(w("Providers: {added} added, {replaced} replaced; {profiles} profiles; {agents} agent settings changed", { added: 0, replaced: 2, profiles: 1, agents: 0 })), said);
+        // what it has another address for, and no key, stays as it is here
+        assert.ok(said.includes(w("Not changed: {names}. The backup has another address for these and no key, and the key here isn't given to that address. To use it, change the address yourself.", { names: "Acme" })), said);
         const undo = lang === "en" ? "What was here before is the version of {when}: restore it to undo." : I18N[lang]["What was here before is the version of {when}: restore it to undo."];
         for (const part of undo.split("{when}")) assert.ok(said.includes(part), part + " in " + said);
         assert.equal(await list.locator(".auto-backup-version").count(), 3, "the backup made first is listed, to undo with");

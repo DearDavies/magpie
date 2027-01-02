@@ -501,7 +501,7 @@ func TestCapModelsInABackup(t *testing.T) {
 	if err := json.Unmarshal(file, &back); err != nil {
 		t.Fatal(err)
 	}
-	if _, n, err := Restore(back); err != nil || n != 1 {
+	if _, n, _, err := Restore(back, false); err != nil || n != 1 {
 		t.Fatalf("restored %d, %v", n, err)
 	}
 	if c := AccountCapsOf("go", a); c.All != 80 || !slices.Equal(c.Models, []string{"m1"}) {

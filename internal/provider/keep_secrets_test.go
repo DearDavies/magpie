@@ -39,7 +39,7 @@ func TestSyncKeepsAccessKey(t *testing.T) {
 		name string
 		put  func([]Provider) error
 	}{
-		{"restore", func(ps []Provider) error { _, _, err := Restore(ps); return err }},
+		{"restore", func(ps []Provider) error { _, _, _, err := Restore(ps, false); return err }},
 		{"mirror", func(ps []Provider) error { return Mirror(ps, nil) }},
 	} {
 		t.Run(op.name, func(t *testing.T) {

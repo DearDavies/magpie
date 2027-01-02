@@ -672,6 +672,9 @@ func AutoRestore(name, app string) (Result, AutoBackup, error) {
 	pruneAuto(dir, ReasonRestore, c.keep(), now)
 	parts := All
 	parts.Plugins = b.NewPlugins()
+	// one in magpie's own folder is its own; one in a folder the user
+	// picked (a NAS, a shared drive) may be another's by now
+	parts.Own = inside(dir, settings.Dir())
 	r, err := Restore(b, parts)
 	r.SignInsLocked = locked
 	return r, before, err

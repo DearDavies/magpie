@@ -9,6 +9,7 @@ import (
 
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/library"
+	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
 )
 
@@ -185,6 +186,64 @@ func TestRestoreAsksForPluginsCLI(t *testing.T) {
 			}
 			if strings.ContainsAny(out, "\x1b\u202e") {
 				t.Fatalf("a plugin's name is printed as it is in the file: %q", out)
+			}
+		})
+	}
+}
+
+// A backup file with no keys that has another address for a provider set up
+// here leaves it as it is, and magpie restore names it; one at the same
+// server comes in and keeps the key here.
+func TestRestoreCLINamesWhatKeptItsAddress(t *testing.T) {
+	files := func(acme string) string {
+		t.Helper()
+		cliHome(t)
+		for _, p := range []provider.Provider{
+			{ID: "acme", Name: "Acme", Chat: acme, Key: "sk-there"},
+			{ID: "beta", Name: "Beta", Chat: "https://beta.example/v2", Key: "sk-there"},
+		} {
+			if err := provider.Save(p); err != nil {
+				t.Fatal(err)
+			}
+		}
+		file := filepath.Join(t.TempDir(), "there.magpie")
+		pipePass(t, "pw")
+		if err := backupCmd([]string{"--no-keys", "--no-usage", file}); err != nil {
+			t.Fatal(err)
+		}
+		cliHome(t)
+		for _, p := range []provider.Provider{
+			{ID: "acme", Name: "Acme", Chat: "https://acme.example/v1", Key: "sk-here"},
+			{ID: "beta", Name: "Beta", Chat: "https://beta.example/v1", Key: "sk-here"},
+		} {
+			if err := provider.Save(p); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return file
+	}
+	const said = "Not changed: Acme. The backup has another address for these and no key"
+	for _, c := range []struct{ name, there, want string }{
+		{"another server", "https://elsewhere.example/v1", "https://acme.example/v1"},
+		{"the same server", "https://acme.example/v2", "https://acme.example/v2"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			file := files(c.there)
+			pipePass(t, "pw")
+			out, err := captureStdout(t, func() error { return restoreCmd([]string{file}) })
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(out, said) != (c.want != c.there) {
+				t.Errorf("said:\n%s", out)
+			}
+			acme, _ := provider.Find("acme")
+			beta, _ := provider.Find("beta")
+			if acme.Chat != c.want || acme.Key != "sk-here" {
+				t.Errorf("acme at %s with %q, want %s with the key here", acme.Chat, acme.Key, c.want)
+			}
+			if beta.Chat != "https://beta.example/v2" || beta.Key != "sk-here" {
+				t.Errorf("beta at %s with %q", beta.Chat, beta.Key)
 			}
 		})
 	}

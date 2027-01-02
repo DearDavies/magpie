@@ -27,12 +27,15 @@ func Stored() ([]Provider, error) {
 
 // Restore puts providers from a backup in. Each replaces the one here with
 // its id; one that came without keys keeps the keys already here, and
-// one without an access key or balance token keeps those (KeepSecrets). It
-// returns how many were new and how many replaced one here.
-func Restore(ps []Provider) (added, replaced int, err error) {
+// one without an access key or balance token keeps those (KeepSecrets) —
+// unless it asks at another server than the one here, which those keys were
+// never for, and the backup isn't the user's own: the one here then stays
+// as it is. It returns how many were new, how many replaced one here, and
+// the names of those left as they are.
+func Restore(ps []Provider, own bool) (added, replaced int, left []string, err error) {
 	f, err := read()
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, nil, err
 	}
 	for _, p := range ps {
 		p.IconURL = ""
@@ -52,17 +55,22 @@ func Restore(ps []Provider) (added, replaced int, err error) {
 			added++
 			continue
 		}
+		with := KeepSecrets(p, f.Providers[i], p.Key == "" && len(p.Keys) == 0)
+		if !own && keyElsewhere(p, with, f.Providers[i]) {
+			left = append(left, f.Providers[i].Name)
+			continue
+		}
 		keepSelf := f.Providers[i].KeepSelf // this computer's own (Mirror)
 		keepThis := f.Providers[i].ThisDevice
-		f.Providers[i] = KeepSecrets(p, f.Providers[i], p.Key == "" && len(p.Keys) == 0)
+		f.Providers[i] = with
 		f.Providers[i].KeepSelf = keepSelf
 		f.Providers[i].ThisDevice = f.Providers[i].ThisDevice || keepThis // a restore doesn't send it away
 		replaced++
 	}
 	if added+replaced == 0 {
-		return 0, 0, nil
+		return 0, 0, left, nil
 	}
-	return added, replaced, store(f)
+	return added, replaced, left, store(f)
 }
 
 // StoredGroups is the groups as saved: the user's own, and the found ones

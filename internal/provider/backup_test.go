@@ -20,7 +20,7 @@ func TestBackupBalanceToken(t *testing.T) {
 		name string
 		put  func([]Provider) error
 	}{
-		{"restore", func(ps []Provider) error { _, _, err := Restore(ps); return err }},
+		{"restore", func(ps []Provider) error { _, _, _, err := Restore(ps, false); return err }},
 		{"mirror", func(ps []Provider) error { return Mirror(ps, nil) }},
 	} {
 		t.Run(op.name, func(t *testing.T) {
@@ -52,7 +52,9 @@ func TestBackupBalanceToken(t *testing.T) {
 						t.Fatal(err)
 					}
 					p := c.incoming
-					p.ID, p.Name, p.Chat = "relay", "Relay new", "https://new.example.com/v1"
+					// the same server at another path: a key kept here doesn't
+					// follow a file to another (keep_address_test.go)
+					p.ID, p.Name, p.Chat = "relay", "Relay new", "https://old.example.com/v2"
 					if err := op.put([]Provider{p}); err != nil {
 						t.Fatal(err)
 					}

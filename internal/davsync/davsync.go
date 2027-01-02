@@ -1901,7 +1901,7 @@ func takeAgentFiles(to, from *[]library.AgentFile) *[]library.AgentFile {
 // changed here (library.Put). The parts own keeps here stay as they are.
 func bringLibrary(b backup.Bundle, own map[string]bool) ([]library.Problem, error) {
 	b.Library = b.Library.Leaving(libOf(own)...)
-	r, err := backup.Restore(b, backup.Parts{Library: true})
+	r, err := backup.Restore(b, backup.Parts{Library: true, Own: true})
 	return r.LibraryProblems, err
 }
 

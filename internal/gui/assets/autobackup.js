@@ -271,6 +271,7 @@ function autoBackupAsk(b, when) {
       const x = r.result || {};
       const lines = [t("Restored the backup of {when}", { when }) + " · " + t("Providers: {added} added, {replaced} replaced; {profiles} profiles; {agents} agent settings changed", { added: x.Added, replaced: x.Replaced, profiles: x.Profiles, agents: x.Agents })];
       if (x.NeedKey?.length) lines.push(t("Needs a key: {names}", { names: x.NeedKey.join(", ") }));
+      if (x.KeptHere?.length) lines.push(t("Not changed: {names}. The backup has another address for these and no key, and the key here isn't given to that address. To use it, change the address yourself.", { names: x.KeptHere.join(", ") }));
       await import("./syncfiles.js");
       if (x.SignIns) lines.push(...signInsSaid(x.SignIns));
       lines.push(...pluginsSaid(x));

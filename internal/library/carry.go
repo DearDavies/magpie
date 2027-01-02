@@ -10,9 +10,12 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/yetone/magpie/internal/redirect"
 )
 
 // Bundle is the library as a backup carries it to another computer: the
@@ -651,27 +654,61 @@ func (b *Bundle) WithSecrets(have *Bundle, secret func(string) bool) *Bundle {
 	}
 	for _, s := range b.MCP {
 		c := *s
-		i := slices.IndexFunc(have.MCP, func(h *Server) bool { return h.Name == s.Name })
-		if i >= 0 {
-			c.Env, c.Headers = filled(s.Env, have.MCP[i].Env, secret), filled(s.Headers, have.MCP[i].Headers, secret)
-			c.ToolDefaults = s.ToolDefaults.Filled(have.MCP[i].ToolDefaults, secret)
-			c.Accounts = nil
-			for _, a := range s.Accounts {
-				if j := slices.IndexFunc(have.MCP[i].Accounts, func(h Account) bool { return h.ID == a.ID }); j >= 0 {
-					a.Headers = filled(a.Headers, have.MCP[i].Accounts[j].Headers, secret)
-				}
-				c.Accounts = append(c.Accounts, a)
-			}
-			// the same app's secret, kept here
-			if h := have.MCP[i].OAuth; s.OAuth != nil && s.OAuth.ClientSecret == "" && h != nil && h.ClientID == s.OAuth.ClientID {
-				a := *s.OAuth
-				a.ClientSecret = h.ClientSecret
-				c.OAuth = &a
-			}
+		if h := sameNamed(have.MCP, s.Name); h != nil {
+			c = s.withSecrets(h, secret)
 		}
 		out.MCP = append(out.MCP, &c)
 	}
 	return &out
+}
+
+// KeepElsewhere is b, a bundle a file brings, with each server have has
+// kept as it is here when the file names another address for it and leaves
+// out a secret kept here: filled from here (WithSecrets), the secret would
+// go to an address it was never for. kept are those servers' names.
+func (b *Bundle) KeepElsewhere(have *Bundle, secret func(string) bool) (out *Bundle, kept []string) {
+	if have == nil {
+		return b, nil
+	}
+	o := *b
+	o.MCP = slices.Clone(b.MCP)
+	for i, s := range o.MCP {
+		h := sameNamed(have.MCP, s.Name)
+		if h == nil || s.URL == "" || redirect.SameServer(h.URL, s.URL) || reflect.DeepEqual(s.withSecrets(h, secret), *s) {
+			continue
+		}
+		o.MCP[i] = h
+		kept = append(kept, s.Name)
+	}
+	return &o, kept
+}
+
+func sameNamed(ss []*Server, name string) *Server {
+	if i := slices.IndexFunc(ss, func(s *Server) bool { return s.Name == name }); i >= 0 {
+		return ss[i]
+	}
+	return nil
+}
+
+// withSecrets is s with what WithoutSecrets emptied filled from h, the
+// server of its name kept here.
+func (s *Server) withSecrets(h *Server, secret func(string) bool) Server {
+	c := *s
+	c.Env, c.Headers = filled(s.Env, h.Env, secret), filled(s.Headers, h.Headers, secret)
+	c.ToolDefaults = s.ToolDefaults.Filled(h.ToolDefaults, secret)
+	c.Accounts = slices.Clone(s.Accounts)
+	for i, a := range c.Accounts {
+		if j := slices.IndexFunc(h.Accounts, func(h Account) bool { return h.ID == a.ID }); j >= 0 {
+			c.Accounts[i].Headers = filled(a.Headers, h.Accounts[j].Headers, secret)
+		}
+	}
+	// the same app's secret, kept here
+	if s.OAuth != nil && s.OAuth.ClientSecret == "" && h.OAuth != nil && h.OAuth.ClientID == s.OAuth.ClientID {
+		a := *s.OAuth
+		a.ClientSecret = h.OAuth.ClientSecret
+		c.OAuth = &a
+	}
+	return c
 }
 
 func filled(m, have map[string]string, secret func(string) bool) map[string]string {

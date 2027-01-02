@@ -11,6 +11,8 @@
 //   picked, Export posts moveSignIns true and says which moved.
 // - Import: the tick, on (a file has them only when made with them); the
 //   result says how many were added, updated and kept as they are here.
+//   It names what the file has another address and no key for, left as it
+//   is here (KeptHere).
 // - Back up by itself: Sign-ins in backups, Off; On with no passphrase set
 //   asks for one (twice, the same), posting it with signIns true; the
 //   head line and each version that has them say so, and a restore says
@@ -41,6 +43,7 @@ const backups = [{ name: "magpie-20261102-010000-auto.json", made: hourAgo, reas
 // looked lost after an import)
 // local: sign-ins taken from the vendor's app there, renewed only from it
 // (EKvan on Discord: his CodeArts accounts lapsed after a move)
+const unmoved = "Not changed: {names}. The backup has another address for these and no key, and the key here isn't given to that address. To use it, change the address yourself.";
 const signInsResult = { added: 2, updated: 1, kept: 1, codex: true, stay: ["Qoder", "WorkBuddy"], local: ["Huawei Cloud CodeArts"] };
 
 function serve(lang, posts) {
@@ -76,7 +79,7 @@ function serve(lang, posts) {
       if (b.moveSignIns) return json({ path: "/home/me/magpie-2.magpie-backup", signIns: 3, signInsMoved: ["MiniMax Code", "Qoder"], signInsLocal: ["Huawei Cloud CodeArts"] });
       return json({ path: "/home/me/magpie.magpie-backup", signIns: 3, signInsStay: ["MiniMax Code", "Qoder"] });
     }
-    if (pathname === "/api/backup/import") { post(); return json({ Added: 1, Replaced: 0, Profiles: 0, Agents: 0, SignIns: signInsResult, Usage: 12 }); }
+    if (pathname === "/api/backup/import") { post(); return json({ Added: 1, Replaced: 0, Profiles: 0, Agents: 0, KeptHere: ["Acme", "Exa"], SignIns: signInsResult, Usage: 12 }); }
     if (pathname === "/api/autobackup") return json(auto);
     if (pathname.startsWith("/api/autobackup/")) {
       const b = post();
@@ -252,6 +255,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           w("Codex is signed in with the backup's account."),
           w("Not in the file: the sign-ins of {names}. Each works on one computer at a time, so they are still signed in on the computer the file was made on. To use them here, export there with Advanced › Move the sign-ins ticked, or sign in to them in Providers › Add a provider.", { names: ["Qoder", "WorkBuddy"].join(w(", ")) }),
           w("{names}: the sign-ins taken from the vendor's app on the computer the file was made on renew only from that app, so they don't last here. Sign in to them here in Providers › Add a provider, with the browser or with the app on this computer.", { names: "Huawei Cloud CodeArts" }),
+          w(unmoved, { names: "Acme, Exa" }),
           w("Usage history: {n} calls added", { n: 12 })]) assert.ok(lines.includes(l), `${l} in ${lines.join(" | ")}`);
         const stayIm = lines.find((l) => l.includes("Qoder") && l.includes("WorkBuddy"));
         assert.ok(stayIm?.includes(w("Advanced")), `${stayIm} names ${w("Advanced")}`);

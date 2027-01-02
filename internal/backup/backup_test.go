@@ -207,7 +207,7 @@ func TestNoKeys(t *testing.T) {
 	}
 
 	home(t)
-	if err := provider.Save(provider.Provider{ID: "acme", Name: "Acme old", Chat: "https://old.example.com/v1", Key: "sk-here", BalanceToken: "balance-here",
+	if err := provider.Save(provider.Provider{ID: "acme", Name: "Acme old", Chat: "https://acme.example.com/old", Key: "sk-here", BalanceToken: "balance-here",
 		AccessKeyID: "AK-here", SecretAccessKey: "SK-here", SessionToken: "ST-here"}); err != nil {
 		t.Fatal(err)
 	}

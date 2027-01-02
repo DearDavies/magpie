@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/yetone/magpie/internal/plugin"
+	"github.com/yetone/magpie/internal/redirect"
 )
 
 // SearchAPI is a web search API the user gave magpie a key to.
@@ -577,16 +578,18 @@ func ArrangeSearchAPIs(order []string) error {
 }
 
 // RestoreSearchAPIs puts search APIs from a backup in, each replacing the
-// one of its vendor here; one that came without a key keeps the key here.
-// They are asked in the backup's order, switched on or off as they were
-// there (#2286), and one only here is asked after them.
-func RestoreSearchAPIs(as []SearchAPI) error {
+// one of its vendor here; one that came without a key keeps the key here,
+// unless it is asked at another server, which that key was never for, and
+// the backup isn't the user's own: the one here then stays as it is, and
+// its name is returned. They are asked in the backup's order, switched on
+// or off as they were there (#2286), and one only here is asked after them.
+func RestoreSearchAPIs(as []SearchAPI, own bool) (left []string, err error) {
 	if len(as) == 0 {
-		return nil
+		return nil, nil
 	}
 	f, err := read()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	out := []SearchAPI{}
 	for _, a := range as {
@@ -594,7 +597,11 @@ func RestoreSearchAPIs(as []SearchAPI) error {
 			continue
 		}
 		if i := slices.IndexFunc(f.Searches, func(x SearchAPI) bool { return x.Vendor == a.Vendor }); i >= 0 {
-			a.KeepKeysOf(f.Searches[i])
+			here := f.Searches[i]
+			if !own && !a.HasKeys() && here.HasKeys() && !redirect.SameServer(here.Base(), a.Base()) {
+				a, left = here, append(left, here.Name())
+			}
+			a.KeepKeysOf(here)
 		}
 		out = append(out, a)
 	}
@@ -604,7 +611,7 @@ func RestoreSearchAPIs(as []SearchAPI) error {
 		}
 	}
 	f.Searches, f.QuietSearchesDropped = out, true
-	return store(f)
+	return left, store(f)
 }
 
 // MirrorSearchAPIs makes the search APIs exactly these, as sync brings

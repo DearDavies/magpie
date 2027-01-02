@@ -706,6 +706,7 @@ window.importForm = function () {
       const r = await api("backup/import", { plugins: pl.checked ? seen.plugins : [], data, pass: by, agents: agents.checked, library: lib.checked, skills: sk.checked, mcp: mcp.checked, memory: mem.checked, usage: use.checked, signIns: si.checked, agentFiles: af.checked });
       const lines = [t("Providers: {added} added, {replaced} replaced; {profiles} profiles; {agents} agent settings changed", { added: r.Added, replaced: r.Replaced, profiles: r.Profiles, agents: r.Agents })];
       if (r.NeedKey?.length) lines.push(t("Needs a key: {names}", { names: r.NeedKey.join(", ") }));
+      if (r.KeptHere?.length) lines.push(t("Not changed: {names}. The backup has another address for these and no key, and the key here isn't given to that address. To use it, change the address yourself.", { names: r.KeptHere.join(", ") }));
       if (r.SignIns) lines.push(...signInsSaid(r.SignIns));
       // a backup carries a subscription's settings, its sign-in only when
       // made with them

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/yetone/magpie/internal/redirect"
 )
 
 // NamedProxy is a proxy the user keeps once, by name, and picks wherever a
@@ -391,6 +393,23 @@ func MergeProxies(cur, in []NamedProxy, keys bool) []NamedProxy {
 		out = append(out, n)
 	}
 	return out
+}
+
+// ProxiesElsewhere takes out of in, which a file without passwords brings,
+// each proxy whose login kept in cur would go to another server than cur's
+// (MergeProxies keeps it), or to one with another SSH host key: the one
+// here then stays as it is. left names those.
+func ProxiesElsewhere(cur, in []NamedProxy) (rest []NamedProxy, left []string) {
+	for _, n := range in {
+		i := slices.IndexFunc(cur, func(p NamedProxy) bool { return p.ID == n.ID })
+		if i >= 0 && (cur[i].Pass != "" || cur[i].Key != "") &&
+			(n.HostKey != cur[i].HostKey || !redirect.SameServer(withScheme(strings.TrimSpace(cur[i].URL)), withScheme(strings.TrimSpace(n.URL)))) {
+			left = append(left, cur[i].Name)
+			continue
+		}
+		rest = append(rest, n)
+	}
+	return rest, left
 }
 
 // RestoreProxies puts the proxies another computer sent into this one's

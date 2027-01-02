@@ -703,6 +703,11 @@ type Parts struct {
 	// through it answered 401 for the key ending in 521d). Undo and sync
 	// leave it off: there, a key the store lacks was taken away.
 	KeepKeysHere bool
+	// Own: the backup is the user's own, brought by sync or kept in
+	// magpie's folder, so an address it changes takes the key kept here
+	// along. A file is anyone's: with a secret left out and another server
+	// named for it, what is here stays as it is (Result.KeptHere).
+	Own bool
 }
 
 // All is every part; a backup's plugins are asked for by name (Plugins).
@@ -712,6 +717,10 @@ var All = Parts{Providers: true, Settings: true, Profiles: true, Agents: true, L
 type Result struct {
 	Added, Replaced int      // providers
 	NeedKey         []string // providers that came without a key and have none here
+	// KeptHere names the providers, search APIs, saved proxies and MCP
+	// servers left as they are here: the backup leaves out a secret kept
+	// here and names another server, to which the secret would have gone
+	KeptHere []string `json:",omitempty"`
 	// SignIn is the subscriptions whose settings came with no account
 	// here: a backup carries no sign-in, so they are listed once one is
 	SignIn []string `json:",omitempty"`
@@ -800,7 +809,13 @@ func Restore(b Bundle, parts Parts) (Result, error) {
 	if parts.Providers {
 		// the proxies first: a provider's choice of one is checked against them
 		if b.Proxies != nil {
-			if err := settings.RestoreProxies(*b.Proxies, b.scopedKeys("providers")); err != nil {
+			in, keys := *b.Proxies, b.scopedKeys("providers")
+			if !keys && !parts.Own {
+				var left []string
+				in, left = settings.ProxiesElsewhere(settings.Load().Proxies, in)
+				r.KeptHere = append(r.KeptHere, left...)
+			}
+			if err := settings.RestoreProxies(in, keys); err != nil {
 				return r, fmt.Errorf("putting the saved proxies in: %w", err)
 			}
 		}
@@ -812,10 +827,12 @@ func Restore(b Bundle, parts Parts) (Result, error) {
 				}
 			}
 		}
+		var left []string
 		var err error
-		if r.Added, r.Replaced, err = provider.Restore(b.Providers); err != nil {
+		if r.Added, r.Replaced, left, err = provider.Restore(b.Providers, parts.Own); err != nil {
 			return r, err
 		}
+		r.KeptHere = append(r.KeptHere, left...)
 		if err := provider.RestoreGroups(b.Groups); err != nil {
 			return r, err
 		}
@@ -831,9 +848,11 @@ func Restore(b Bundle, parts Parts) (Result, error) {
 			}
 		}
 		if b.Searches != nil {
-			if err := provider.RestoreSearchAPIs(*b.Searches); err != nil {
+			left, err := provider.RestoreSearchAPIs(*b.Searches, parts.Own)
+			if err != nil {
 				return r, err
 			}
+			r.KeptHere = append(r.KeptHere, left...)
 			for _, a := range provider.StoredSearchAPIs() {
 				if !a.Ready() && slices.ContainsFunc(*b.Searches, func(x provider.SearchAPI) bool { return x.Vendor == a.Vendor }) {
 					r.NeedKey = append(r.NeedKey, a.Name())
@@ -1018,7 +1037,13 @@ func Restore(b Bundle, parts Parts) (Result, error) {
 		if err != nil {
 			return r, err
 		}
-		lib := b.Library.WithSecrets(have, Secret)
+		lib := b.Library
+		if !parts.Own {
+			var left []string
+			lib, left = lib.KeepElsewhere(have, Secret)
+			r.KeptHere = append(r.KeptHere, left...)
+		}
+		lib = lib.WithSecrets(have, Secret)
 		res, err := library.Put(lib)
 		if err != nil {
 			return r, fmt.Errorf("the library: %w", err)

@@ -54,7 +54,7 @@ func TestWriteErrorsSayLeftUnchanged(t *testing.T) {
 	p := Provider{ID: "new", Name: "New", Chat: "https://new.example.invalid/v1", Key: "synthetic-new"}
 	for name, run := range map[string]func() error{
 		"save":           func() error { return Save(p) },
-		"restore":        func() error { _, _, err := Restore([]Provider{p}); return err },
+		"restore":        func() error { _, _, _, err := Restore([]Provider{p}, false); return err },
 		"restore-groups": func() error { return RestoreGroups([]Group{{ID: "g", Members: []string{"new/m"}}}) },
 		"mirror":         func() error { return Mirror([]Provider{p}, nil) },
 	} {

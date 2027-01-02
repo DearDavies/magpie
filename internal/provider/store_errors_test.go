@@ -38,7 +38,7 @@ func TestProviderWritesKeepInvalidFile(t *testing.T) {
 		{"save", func() error { return Save(p) }},
 		{"add", func() error { _, err := Add(p); return err }},
 		{"save-group", func() error { return SaveGroup(g) }},
-		{"restore", func() error { _, _, err := Restore([]Provider{p}); return err }},
+		{"restore", func() error { _, _, _, err := Restore([]Provider{p}, false); return err }},
 		{"restore-groups", func() error { return RestoreGroups([]Group{g}) }},
 		{"mirror", func() error { return Mirror([]Provider{p}, []Group{g}) }},
 		{"quiet-account", func() error { return QuietAccount("codex") }},
@@ -162,7 +162,7 @@ func TestProviderWritesKeepValidFile(t *testing.T) {
 	}
 	// A keyless restore still keeps the existing key and unrelated entries.
 	second.Key = ""
-	if added, replaced, err := Restore([]Provider{second}); err != nil || added != 0 || replaced != 1 {
+	if added, replaced, _, err := Restore([]Provider{second}, false); err != nil || added != 0 || replaced != 1 {
 		t.Fatalf("restore into valid file: %d %d %v", added, replaced, err)
 	}
 	b, err := os.ReadFile(Path())

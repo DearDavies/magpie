@@ -142,7 +142,7 @@ func TestMirrorKeepsKeepSelf(t *testing.T) {
 		}
 		t.Fatal("mirrored: want the other's name, this computer's KeepSelf, none on the new one")
 	}
-	if _, _, err := Restore([]Provider{other, {ID: "rem3", Name: "Rem 3", Preset: RemoteMagpiePreset, Chat: "http://192.0.2.3:3425/v1", Key: "k", KeepSelf: true}}); err != nil {
+	if _, _, _, err := Restore([]Provider{other, {ID: "rem3", Name: "Rem 3", Preset: RemoteMagpiePreset, Chat: "http://192.0.2.3:3425/v1", Key: "k", KeepSelf: true}}, false); err != nil {
 		t.Fatal(err)
 	}
 	ps, _ = Stored()
