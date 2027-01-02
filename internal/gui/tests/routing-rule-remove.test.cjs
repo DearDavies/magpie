@@ -137,6 +137,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.deepEqual(await seen(page, row.locator(".rt-rmore")), { opacity: "1", visibility: "visible", inside: true, top: true }, "the rule's ⋯ is there without hovering");
         await press(page, row.locator(".rt-rmore"));
         await page.locator(".row-menu .rm-item", { hasText: w.remove }).click();
+        // the redraw can land a frame after the click: wait for the rule to
+        // be gone, then the count says so
+        await row.waitFor({ state: "detached" });
         assert.equal(await ed.locator(".rt-rule").count(), 0);
         await press(page, ed.locator("button.primary", { hasText: w.save }));
         await page.waitForFunction(() => !document.querySelector(".rt-gedit"));
@@ -156,6 +159,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.keyboard.press("ArrowUp");
         assert.equal((await page.evaluate(() => document.activeElement.textContent)).trim(), w.remove);
         await page.keyboard.press("Enter");
+        // as above, the rule leaves a frame after Remove does
+        await row.waitFor({ state: "detached" });
         assert.equal(await ed.locator(".rt-rule").count(), 0);
         await press(page, ed.locator("button.primary", { hasText: w.save }));
         await page.waitForFunction(() => !document.querySelector(".rt-gedit"));
@@ -184,6 +189,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways scroll");
         // its condition on again, the line goes and Save saves it
         await press(page, row.locator('.rt-c[data-k="images"] .rt-cond'));
+        // the line hides in the toggle's redraw, which can land a frame
+        // after the click
+        await row.locator(".rt-rneed").waitFor({ state: "hidden" });
         assert(await row.locator(".rt-rneed").isHidden(), "said no more once it has a condition");
         await press(page, ed.locator("button.primary", { hasText: w.save }));
         await page.waitForFunction(() => !document.querySelector(".rt-gedit"));
